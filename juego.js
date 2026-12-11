@@ -5,8 +5,16 @@ const DIA_INICIO = 15;          // primer día del calendario (diciembre)
 const DIA_FIN = 31;             // último día del calendario (diciembre)
 // Probabilidad de cada premio en un día común (suman 100)
 const PREMIOS = { 50: 35, 100: 40, 150: 22, 200: 3 };
-// Días especiales: un poco más de chance de premio alto (el 200% sigue siendo difícil)
-const PREMIOS_ESPECIALES = { 50: 25, 100: 40, 150: 29, 200: 6 };
+// Días especiales (24, 25 y 31): en vez de bono, regalan % de FICHAS REALES
+const PREMIOS_ESPECIALES = { fr20: 75, fr35: 25 };   // 20% fichas reales (75%) · 35% fichas reales (25%)
+// Cómo se muestra cada premio: en la casilla (corto) y en el cartel final
+const INFO = {
+  fr20: { corto: '20% reales', label: '20% EN FICHAS REALES', big: false },
+  fr35: { corto: '35% reales', label: '35% EN FICHAS REALES', big: true }
+};
+// Texto de un premio guardado (los bonos comunes son números: 50, 100…)
+const corto = (v) => INFO[v] ? INFO[v].corto : v + '%';
+const largo = (v) => INFO[v] ? INFO[v].label : 'BONO DEL ' + v + '%';
 const DIAS_ESPECIALES = { 24: 'Nochebuena', 25: 'Navidad', 31: 'Fin de año' };
 // =====================================================================================
 
@@ -52,7 +60,7 @@ function render() {
     if (d === DIA_FIN && (DIA_FIN - DIA_INICIO + 1) % 4 === 1) el.classList.add('big');
     const key = dateKey(d);
     let tag = DIAS_ESPECIALES[d] ? '⭐ ' + DIAS_ESPECIALES[d] : '';
-    if (hist[key] != null) { el.classList.add('opened'); tag = hist[key] + '%'; }
+    if (hist[key] != null) { el.classList.add('opened'); tag = corto(hist[key]); }
     else if (today === null && phase === 'antes') el.classList.add('future');
     else if (phase === 'despues' || (today !== null && d < today)) { el.classList.add('missed'); tag = '💤 Te lo perdiste'; }
     else if (d === today) { el.classList.add('today'); tag = '¡HOY!'; }
@@ -96,7 +104,8 @@ function openToday(el) {
     el.classList.remove('shake');
     render();
     setStatus();
-    G.finish({ bonus, score: `${today}/12${DIAS_ESPECIALES[today] ? ' ⭐' : ''}`, delay: 700, extra: { dia: today } });
+    G.finish({ bonus, label: largo(bonus), score: `${today}/12${DIAS_ESPECIALES[today] ? ' ⭐' : ''}`, delay: 700,
+      extra: { dia: today, big: !!(INFO[bonus] && INFO[bonus].big) } });
   }, 950);
 }
 
@@ -128,12 +137,13 @@ if (phase === 'durante') {
   G.setup({
     key: TEST ? 'ganamosAdvientoJugada-prueba-' + TEST_DAY : 'ganamosAdvientoJugada',
     title: 'Calendario de Adviento',
-    howTo: `Del ${DIA_INICIO} al ${DIA_FIN} de diciembre podés abrir un regalo por día. El 24, el 25 y el 31 son especiales. ¡No te pierdas ninguno!`,
+    howTo: `Del ${DIA_INICIO} al ${DIA_FIN} de diciembre podés abrir un regalo por día. El 24, el 25 y el 31 son especiales: ¡regalan % en fichas reales! No te pierdas ninguno.`,
+    gateNote: 'Un regalo por día · ⭐ el 24, 25 y 31 son % en fichas reales',
     scoreLabel: 'Día',
     onReady() { canOpen = true; },
     finishFromSaved(p) {
       const h = loadHist(); h[dateKey(today)] = p.bonus; saveHist(h);
-      return { bonus: p.bonus, score: `${today}/12`, extra: { dia: today } };
+      return { bonus: p.bonus, label: largo(p.bonus), score: `${today}/12`, extra: { dia: today } };
     },
     onLocked(p) {
       const h = loadHist();
